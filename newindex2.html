@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Platform v1.5</title>
+    
+    <script>
+        // Your Verified API Key
+        const MY_GEMINI_KEY = "AIzaSyCV02g93fp1b1E_TGevuBGZJkz3Mjkid7k";
+
+        // Your Firebase config
+        const MY_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCcNYVNbDpa4Ok9adpgAM7FaQ22WvIMti8",
+            authDomain: "my--site-d4460.firebaseapp.com",
+            projectId: "my--site-d4460",
+            storageBucket: "my--site-d4460.firebasestorage.app",
+            messagingSenderId: "373034639438",
+            appId: "1:373034639438:web:80c7664dcf0188f49de31f",
+            measurementId: "G-ZXDV2GCDEX"
+        };
+    </script>
+
+    <style>
+        :root { --primary: #4f46e5; --bg: #f3f4f6; --card: #ffffff; --text: #1f2937; }
+        [data-theme="dark"] { --primary: #818cf8; --bg: #111827; --card: #1f2937; --text: #f3f4f6; }
+        body { font-family: sans-serif; background-color: var(--bg); color: var(--text); margin: 0; transition: 0.3s; }
+        .hidden { display: none !important; }
+        .container { max-width: 400px; margin: 30px auto; padding: 25px; background: var(--card); border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        header { background: var(--card); padding: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .search-bar { width: 50%; padding: 8px 15px; border-radius: 20px; border: 1px solid #ccc; }
+        #chat-window { position: fixed; bottom: 90px; right: 20px; width: 300px; height: 420px; background: var(--card); border-radius: 12px; box-shadow: 0 5px 25px rgba(0,0,0,0.2); display: flex; flex-direction: column; z-index: 100; border: 1px solid #ddd; }
+        #chat-messages { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+        .msg { padding: 8px 12px; border-radius: 10px; max-width: 85%; }
+        .user-msg { background: var(--primary); color: white; align-self: flex-end; }
+        .bot-msg { background: #e5e7eb; color: #111; align-self: flex-start; }
+        #ai-btn { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; background: var(--primary); border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; font-size: 30px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="signup-page" class="container">
+        <h2>Register</h2>
+        <input type="text" id="fname" placeholder="First Name">
+        <input type="email" id="reg-email" placeholder="Email">
+        <input type="password" id="reg-pass" placeholder="Password">
+        <button id="btn-signup">Create Account</button>
+        <p align="center">Already have one? <a href="#" onclick="showPage('login-page')">Login</a></p>
+    </div>
+
+    <div id="login-page" class="container hidden">
+        <h2>Login</h2>
+        <input type="email" id="login-email" placeholder="Email">
+        <input type="password" id="login-pass" placeholder="Password">
+        <button id="btn-login">Sign In</button>
+    </div>
+
+    <div id="dashboard" class="hidden">
+        <header>
+            <b style="color:var(--primary)">v1.5</b>
+            <input type="text" class="search-bar" placeholder="Search... 🔍">
+            <button style="width:auto; padding: 5px 15px;" onclick="window.toggleProfile()">Profile</button>
+        </header>
+
+        <div id="profile-view" class="container hidden">
+            <h3 id="display-name">User</h3>
+            <button onclick="window.toggleTheme()" style="background:#6b7280">🌓 Dark Mode</button>
+            <p align="center" style="font-size:12px; margin-top:20px">made with love ❤️</p>
+        </div>
+
+        <div id="chat-window" class="hidden">
+            <div style="background:var(--primary); color:white; padding:12px; border-radius:12px 12px 0 0; display:flex; justify-content:space-between">
+                <span>AI Assistant</span>
+                <span onclick="window.toggleChat()" style="cursor:pointer">×</span>
+            </div>
+            <div id="chat-messages"></div>
+            <div style="display:flex; padding:8px; border-top:1px solid #ddd">
+                <input type="text" id="chat-input" placeholder="Ask a doubt...">
+                <button onclick="window.sendToAI()" style="width:60px; padding:0">Send</button>
+            </div>
+        </div>
+        <div id="ai-btn" onclick="window.toggleChat()">🤖</div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const app = initializeApp(MY_FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Define functions globally so HTML buttons can see them
+        window.showPage = (id) => {
+            document.querySelectorAll('.container, #dashboard').forEach(e => e.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        };
+
+        window.toggleChat = () => document.getElementById('chat-window').classList.toggle('hidden');
+        window.toggleProfile = () => document.getElementById('profile-view').classList.toggle('hidden');
+        window.toggleTheme = () => document.body.hasAttribute('data-theme') ? document.body.removeAttribute('data-theme') : document.body.setAttribute('data-theme', 'dark');
+
+        document.getElementById('btn-signup').onclick = async () => {
+            try {
+                const cred = await createUserWithEmailAndPassword(auth, document.getElementById('reg-email').value, document.getElementById('reg-pass').value);
+                await setDoc(doc(db, "users", cred.user.uid), { fname: document.getElementById('fname').value });
+                window.showPage('login-page');
+            } catch (e) { alert(e.message); }
+        };
+
+        document.getElementById('btn-login').onclick = async () => {
+            try {
+                const cred = await signInWithEmailAndPassword(auth, document.getElementById('login-email').value, document.getElementById('login-pass').value);
+                const snap = await getDoc(doc(db, "users", cred.user.uid));
+                if(snap.exists()) document.getElementById('display-name').innerText = snap.data().fname;
+                window.showPage('dashboard');
+            } catch (e) { alert(e.message); }
+        };
+
+        window.sendToAI = async () => {
+            const input = document.getElementById('chat-input');
+            const box = document.getElementById('chat-messages');
+            const text = input.value;
+            if(!text) return;
+
+            box.innerHTML += `<div class="msg user-msg">${text}</div>`;
+            input.value = "";
+            
+            const loadMsg = document.createElement("div");
+            loadMsg.className = "msg bot-msg";
+            loadMsg.innerText = "Thinking...";
+            box.appendChild(loadMsg);
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${MY_GEMINI_KEY}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: text }] }] })
+                });
+                const data = await response.json();
+                loadMsg.innerText = data.candidates[0].content.parts[0].text;
+            } catch (e) {
+                loadMsg.innerText = "Connection failed. Please host this file on GitHub or use a local server app like Acode.";
+            }
+            box.scrollTop = box.scrollHeight;
+        };
+    </script>
+</body>
+</html>
